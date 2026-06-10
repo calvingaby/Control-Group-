@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<meta name="theme-color" content="#0f1117"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="Field Tracker"/>
+<link rel="manifest" href="manifest.json"/>
+<link rel="apple-touch-icon" href="icon-192.png"/>
+<title>Control Group Tracker</title>
+<style>
+:root{
+  --bg:#0f1117;--surface:#171b24;--border:#222636;
+  --accent:#4f8ef7;--green:#00cc66;--red:#ff4466;--warn:#ffaa00;
+  --text:#e8eaf0;--muted:#6b7090;--purple:#a78bfa;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,sans-serif}
+
+/* HEADER */
+.hdr{padding:12px 16px 10px;background:var(--bg);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:50}
+.hdr-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.hdr-title{font-size:16px;font-weight:700}
+.hdr-title span{color:var(--accent)}
+.status-wrap{display:flex;align-items:center;gap:6px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex-shrink:0;transition:background .3s}
+.dot.live{background:var(--green);animation:blink 1.4s infinite}
+.dot.warn{background:var(--warn)}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.status-txt{font-size:11px;color:var(--muted);font-family:monospace}
+.offline-pill{font-size:10px;font-weight:700;font-family:monospace;padding:2px 8px;border-radius:20px;background:rgba(255,170,0,.1);border:1px solid var(--warn);color:var(--warn);display:none}
+
+/* PROGRESS BAR TOP */
+.progress-top{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.progress-track{flex:1;height:6px;background:var(--border);border-radius:3px;overflow:hidden}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--green),#00aaff);border-radius:3px;transition:width .5s ease;width:0%}
+.progress-label{font-size:11px;font-family:monospace;color:var(--green);white-space:nowrap;font-weight:700}
+
+/* FILTER ROW */
+.filter-row{display:flex;gap:6px;margin-bottom:8px;overflow-x:auto;padding-bottom:2px}
+.filter-row::-webkit-scrollbar{display:none}
+.filter-btn{flex-shrink:0;padding:5px 12px;border-radius:20px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:12px;cursor:pointer;font-family:monospace;transition:all .2s}
+.filter-btn.active{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.filter-btn.calvin-f{border-color:#4f8ef7}
+.filter-btn.grace-f{border-color:#00cc66}
+
+/* SEARCH */
+.search-wrap{position:relative}
+.search-input{width:100%;padding:9px 32px 9px 34px;background:var(--surface);border:1px solid var(--border);border-radius:10px;color:var(--text);font-size:15px;-webkit-appearance:none}
+.search-input:focus{outline:none;border-color:var(--accent)}
+.search-input::placeholder{color:var(--muted)}
+.search-icon{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:13px;pointer-events:none}
+.search-clear{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;display:none;padding:2px 5px}
+
+/* RESULTS BAR */
+.results-bar{font-size:11px;color:var(--muted);padding:6px 16px 3px;font-family:monospace;display:flex;justify-content:space-between}
+.export-btn{font-size:11px;color:var(--accent);background:none;border:none;cursor:pointer;font-family:monospace;padding:0}
+
+/* LIST */
+.list{overflow-y:auto;flex:1}
+
+/* SECTION HEADER */
+.section-hdr{padding:9px 16px 7px;font-size:11px;font-family:monospace;font-weight:700;letter-spacing:.1em;text-transform:uppercase;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:4}
+.section-hdr.calvin{background:#1a2540;color:#4f8ef7;border-left:3px solid #4f8ef7}
+.section-hdr.grace{background:#0d2018;color:#00cc66;border-left:3px solid #00cc66}
+.section-jump{font-size:10px;opacity:.7;cursor:pointer;padding:2px 6px;border-radius:4px;background:rgba(255,255,255,.1)}
+
+/* PERSON ITEM */
+.person-item{padding:11px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;transition:background .15s;position:relative}
+.person-item:active{background:var(--surface)}
+.person-item.is-center{border-left:3px solid var(--green)}
+.person-item.visited{opacity:.5}
+.person-item.visited .person-name{text-decoration:line-through}
+.visited-badge{position:absolute;top:8px;right:60px;font-size:9px;font-family:monospace;color:var(--green);background:rgba(0,204,102,.1);border:1px solid rgba(0,204,102,.3);padding:1px 6px;border-radius:10px}
+.person-name{font-size:14px;font-weight:500;margin-bottom:2px}
+.person-meta{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.cluster-badge{font-size:10px;font-weight:700;font-family:monospace;padding:1px 6px;border-radius:20px;background:rgba(79,142,247,.12);border:1px solid rgba(79,142,247,.3);color:var(--accent)}
+.type-badge{font-size:10px;padding:1px 6px;border-radius:20px;background:rgba(107,112,144,.1);border:1px solid var(--border);color:var(--muted)}
+.note-preview{font-size:10px;color:var(--warn);font-style:italic;margin-top:2px;display:none}
+.go-btn{flex-shrink:0;padding:7px 12px;background:var(--accent);color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer}
+.go-btn.visited-go{background:rgba(79,142,247,.3);color:var(--accent)}
+.no-results{text-align:center;padding:40px 20px;color:var(--muted);font-size:14px}
+
+/* TRACKING SCREEN */
+.track-screen{display:none;flex-direction:column;height:100vh;overflow:hidden}
+.track-hdr{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--border);background:var(--bg);flex-shrink:0}
+.back-btn{background:none;border:none;color:var(--accent);font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+.track-name{font-size:14px;font-weight:700;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.track-body{padding:14px;overflow-y:auto;flex:1}
+
+/* GPS ACCURACY WARNING */
+.acc-warning{display:none;background:rgba(255,170,0,.08);border:1px solid rgba(255,170,0,.4);border-radius:10px;padding:10px 13px;font-size:12px;color:var(--warn);font-family:monospace;margin-bottom:12px;display:none}
+
+/* TURN CARD */
+.turn-card{border-radius:14px;padding:16px 14px;margin-bottom:12px;display:flex;align-items:center;gap:14px;border:2px solid var(--border);background:var(--surface);transition:all .4s}
+.turn-card.forward{border-color:var(--green);background:rgba(0,204,102,.07)}
+.turn-card.left{border-color:var(--purple);background:rgba(167,139,250,.07)}
+.turn-card.right{border-color:var(--warn);background:rgba(255,170,0,.07)}
+.turn-card.back{border-color:var(--red);background:rgba(255,68,102,.07)}
+.turn-card.arrived{border-color:var(--green);background:rgba(0,204,102,.12)}
+.turn-card.waiting{border-color:var(--border);background:var(--surface)}
+.turn-arrow{font-size:46px;line-height:1;flex-shrink:0}
+.turn-instruction{font-size:20px;font-weight:800;line-height:1.2;margin-bottom:3px}
+.turn-instruction.forward{color:var(--green)}.turn-instruction.left{color:var(--purple)}
+.turn-instruction.right{color:var(--warn)}.turn-instruction.back{color:var(--red)}
+.turn-instruction.arrived{color:var(--green)}.turn-instruction.waiting{color:var(--muted)}
+.turn-sub{font-size:11px;color:var(--muted);font-family:monospace}
+
+.compass-enable-btn{width:100%;padding:9px;margin-bottom:12px;border:1px solid rgba(79,142,247,.4);border-radius:10px;background:rgba(79,142,247,.06);color:var(--accent);font-size:13px;font-weight:600;cursor:pointer;display:none}
+
+/* BATTERY SAVER TOGGLE */
+.batt-row{display:flex;align-items:center;justify-content:space-between;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px 14px;margin-bottom:12px}
+.batt-label{font-size:12px;font-family:monospace;color:var(--muted)}
+.toggle{position:relative;width:38px;height:22px;cursor:pointer}
+.toggle input{opacity:0;width:0;height:0}
+.toggle-slider{position:absolute;inset:0;background:var(--border);border-radius:11px;transition:.3s}
+.toggle-slider:before{content:'';position:absolute;width:16px;height:16px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.3s}
+.toggle input:checked+.toggle-slider{background:var(--green)}
+.toggle input:checked+.toggle-slider:before{transform:translateX(16px)}
+
+/* DIST HERO */
+.dist-hero{text-align:center;padding:4px 12px 14px}
+.dist-lbl{font-size:10px;font-family:monospace;color:var(--muted);letter-spacing:.12em;text-transform:uppercase;margin-bottom:6px}
+.dist-num{font-family:monospace;font-size:clamp(50px,17vw,78px);font-weight:700;line-height:1;color:var(--green);letter-spacing:-2px;transition:color .4s}
+.dist-num.arrived{color:var(--warn)}
+.dist-unit{font-family:monospace;font-size:14px;color:var(--muted);margin-top:3px}
+.prog-wrap{margin:12px 0 4px;height:5px;background:var(--border);border-radius:3px;overflow:hidden}
+.prog-bar{height:100%;background:linear-gradient(90deg,var(--green),#00aaff);width:0%;transition:width .6s ease;border-radius:3px}
+.prog-labels{display:flex;justify-content:space-between;font-size:10px;font-family:monospace;color:var(--muted)}
+
+.arrived-box{display:none;background:rgba(0,204,102,.08);border:1px solid rgba(0,204,102,.3);border-radius:12px;padding:12px;text-align:center;margin-bottom:12px;font-size:15px;font-weight:700;color:var(--green)}
+
+/* STATS */
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:11px}
+.stat-lbl{font-size:10px;font-family:monospace;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px}
+.stat-val{font-size:18px;font-family:monospace;font-weight:700}
+.stat-val.blue{color:var(--accent)}.stat-val.yellow{color:var(--warn)}.stat-val.purple{color:var(--purple)}
+
+/* COMPASS */
+.compass-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px;display:flex;flex-direction:column;align-items:center;margin-bottom:12px}
+.compass-lbl{font-size:10px;font-family:monospace;color:var(--muted);letter-spacing:.12em;text-transform:uppercase;margin-bottom:10px;align-self:flex-start}
+
+/* MARK VISITED + NOTE */
+.action-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.action-btn{padding:11px;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;border:none;transition:all .2s}
+.mark-btn{background:rgba(0,204,102,.12);color:var(--green);border:1px solid rgba(0,204,102,.3)}
+.mark-btn.marked{background:var(--green);color:#000}
+.note-btn{background:rgba(255,170,0,.1);color:var(--warn);border:1px solid rgba(255,170,0,.3)}
+
+/* NOTE PANEL */
+.note-panel{display:none;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:12px}
+.note-panel textarea{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;padding:10px;resize:none;font-family:system-ui;line-height:1.5}
+.note-panel textarea:focus{outline:none;border-color:var(--warn)}
+.note-panel textarea::placeholder{color:var(--muted)}
+.note-save-btn{margin-top:8px;width:100%;padding:9px;background:var(--warn);color:#000;border:none;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer}
+
+.maps-btn{display:flex;width:100%;padding:11px;margin-bottom:10px;border:1px solid var(--border);border-radius:12px;background:transparent;color:var(--muted);font-size:13px;font-family:monospace;text-decoration:none;align-items:center;justify-content:center;gap:8px}
+.maps-btn:active{background:var(--surface)}
+.stop-btn{width:100%;padding:12px;border:1px solid var(--red);border-radius:12px;background:transparent;color:var(--red);font-size:14px;font-weight:700;cursor:pointer}
+.gps-err{font-size:12px;color:var(--red);display:none;padding:9px 12px;background:rgba(255,68,102,.08);border-radius:10px;border-left:2px solid var(--red);font-family:monospace;margin-bottom:12px}
+
+/* INSTALL */
+.install-box{margin:10px 16px 0;background:rgba(79,142,247,.06);border:1px solid rgba(79,142,247,.25);border-radius:12px;padding:12px;font-size:13px;color:var(--muted);display:none;line-height:1.5}
+.install-box strong{color:var(--accent);display:block;margin-bottom:3px}
+.install-close{float:right;background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer}
+.install-btn{display:none;margin-top:8px;width:100%;padding:9px;background:var(--accent);color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer}
+
+.main-screen{display:flex;flex-direction:column;height:100vh;overflow:hidden}
+</style>
+</head>
+<body>
+
+<!-- ═══ MAIN SCREEN ═══ -->
+<div class="main-screen" id="mainScreen">
+
+  <div class="install-box" id="installBox">
+    <button class="install-close" onclick="closeInstall()">×</button>
+    <strong>📲 Install Field Tracker</strong>
+    <span id="installMsg">Tap browser menu → "Add to Home Screen"</span>
+    <button class="install-btn" id="installBtn">Install App</button>
+  </div>
+
+  <div class="hdr">
+    <div class="hdr-top">
+      <div class="hdr-title">Control <span>Group Tracker</span></div>
+      <div class="status-wrap">
+        <span class="offline-pill" id="offlinePill">OFFLINE</span>
+        <span class="dot" id="dot"></span>
+        <span class="status-txt" id="statusTxt">READY</span>
+      </div>
+    </div>
+
+    <!-- Overall progress bar -->
+    <div class="progress-top">
+      <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="progress-label" id="progressLabel">0 / 40 visited</div>
+    </div>
+
+    <!-- Section jump + filter buttons -->
+    <div class="filter-row" id="filterRow">
+      <button class="filter-btn active" onclick="setFilter('all')" id="f-all">All</button>
+      <button class="filter-btn" onclick="setFilter('unvisited')" id="f-unvisited">Unvisited</button>
+      <button class="filter-btn calvin-f" onclick="setFilter('calvin')" id="f-calvin">👤 Calvin</button>
+      <button class="filter-btn grace-f" onclick="setFilter('grace')" id="f-grace">👤 Grace</button>
+    </div>
+
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input class="search-input" id="searchInput" type="text" placeholder="Search name… (40 people)" oninput="onSearch()" autocomplete="off" autocorrect="off" spellcheck="false"/>
+      <button class="search-clear" id="clearBtn" onclick="clearSearch()">×</button>
+    </div>
+  </div>
+
+  <div class="results-bar">
+    <span id="countTxt">Showing all 40 people</span>
+    <button class="export-btn" onclick="exportCSV()">⬇ Export visited</button>
+  </div>
+
+  <div class="list" id="peopleList"></div>
+</div>
+
+<!-- ═══ TRACKING SCREEN ═══ -->
+<div class="track-screen" id="trackScreen">
+  <div class="track-hdr">
+    <button class="back-btn" onclick="stopTracking()">← Back</button>
+    <div class="track-name" id="trackName">—</div>
+    <div class="status-wrap">
+      <span class="dot" id="tDot"></span>
+      <span class="status-txt" id="tStatus">IDLE</span>
+    </div>
+  </div>
+
+  <div class="track-body">
+    <div class="gps-err" id="gpsErr"></div>
+
+    <!-- GPS accuracy warning -->
+    <div class="acc-warning" id="accWarning">
+      ⚠️ GPS accuracy is poor (<span id="accVal">—</span>m). Directions may be off — move to open area.
+    </div>
+
+    <!-- Turn instruction -->
+    <div class="turn-card waiting" id="turnCard">
+      <div class="turn-arrow" id="turnArrow">🧭</div>
+      <div>
+        <div class="turn-instruction waiting" id="turnInstr">Getting GPS…</div>
+        <div class="turn-sub" id="turnSub">waiting for location</div>
+      </div>
+    </div>
+
+    <button class="compass-enable-btn" id="compassBtn" onclick="requestCompass()">📡 Tap to enable compass</button>
+
+    <!-- Battery saver toggle -->
+    <div class="batt-row">
+      <div>
+        <div class="batt-label">🔋 Battery saver mode</div>
+        <div style="font-size:10px;color:var(--muted);font-family:monospace;margin-top:2px">Updates every 5s instead of continuous</div>
+      </div>
+      <label class="toggle">
+        <input type="checkbox" id="battToggle" onchange="toggleBatterySaver()"/>
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+
+    <div class="arrived-box" id="arrivedBox">✅ You have arrived!</div>
+
+    <!-- Distance -->
+    <div class="dist-hero">
+      <div class="dist-lbl">Distance remaining</div>
+      <div class="dist-num" id="distNum">—</div>
+      <div class="dist-unit" id="distUnit">meters</div>
+      <div class="prog-wrap"><div class="prog-bar" id="progBar"></div></div>
+      <div class="prog-labels"><span id="progStart">—</span><span id="progPct">0% covered</span><span>0</span></div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats">
+      <div class="stat"><div class="stat-lbl">To Destination</div><div class="stat-val blue" id="sBearing">—</div></div>
+      <div class="stat"><div class="stat-lbl">Facing</div><div class="stat-val purple" id="sFacing">—</div></div>
+      <div class="stat"><div class="stat-lbl">GPS Accuracy</div><div class="stat-val yellow" id="sAcc">—</div></div>
+      <div class="stat"><div class="stat-lbl">GPS Updates</div><div class="stat-val" id="sUpdates">0</div></div>
+    </div>
+
+    <!-- Compass -->
+    <div class="compass-card">
+      <div class="compass-lbl">Live compass</div>
+      <svg viewBox="0 0 220 220" width="180" height="180" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="110" cy="110" r="103" fill="none" stroke="#222636" stroke-width="1.5"/>
+        <circle cx="110" cy="110" r="94" fill="#13161f"/>
+        <line x1="110" y1="18" x2="110" y2="32" stroke="#222636" stroke-width="2"/>
+        <line x1="110" y1="188" x2="110" y2="202" stroke="#222636" stroke-width="2"/>
+        <line x1="18" y1="110" x2="32" y2="110" stroke="#222636" stroke-width="2"/>
+        <line x1="188" y1="110" x2="202" y2="110" stroke="#222636" stroke-width="2"/>
+        <text x="110" y="28" text-anchor="middle" font-size="13" font-weight="700" fill="#ff4466" font-family="monospace">N</text>
+        <text x="110" y="208" text-anchor="middle" font-size="13" fill="#6b7090" font-family="monospace">S</text>
+        <text x="206" y="115" text-anchor="middle" font-size="13" fill="#6b7090" font-family="monospace">E</text>
+        <text x="14" y="115" text-anchor="middle" font-size="13" fill="#6b7090" font-family="monospace">W</text>
+        <g id="destNeedle" style="transform-origin:110px 110px">
+          <polygon points="110,36 103,110 117,110" fill="#00cc66" opacity=".9"/>
+          <polygon points="110,184 103,110 117,110" fill="#1e2433"/>
+          <circle cx="110" cy="110" r="5" fill="#0f1117" stroke="#222636" stroke-width="1.5"/>
+          <circle cx="110" cy="110" r="2.5" fill="#00cc66"/>
+        </g>
+        <g id="youNeedle" style="transform-origin:110px 110px">
+          <polygon points="110,42 105,110 115,110" fill="#4f8ef7" opacity=".7"/>
+          <polygon points="110,178 105,110 115,110" fill="#4f8ef7" opacity=".2"/>
+        </g>
+        <text id="needleDeg" x="110" y="130" text-anchor="middle" font-size="10" fill="#6b7090" font-family="monospace"></text>
+        <rect x="18" y="200" width="10" height="4" rx="2" fill="#00cc66"/>
+        <text x="32" y="205" font-size="9" fill="#6b7090" font-family="monospace">destination</text>
+        <rect x="110" y="200" width="10" height="4" rx="2" fill="#4f8ef7"/>
+        <text x="124" y="205" font-size="9" fill="#6b7090" font-family="monospace">you facing</text>
+      </svg>
+    </div>
+
+    <!-- Mark visited + Note -->
+    <div class="action-row">
+      <button class="action-btn mark-btn" id="markBtn" onclick="toggleVisited()">✓ Mark Visited</button>
+      <button class="action-btn note-btn" onclick="toggleNote()">📝 Add Note</button>
+    </div>
+
+    <!-- Note panel -->
+    <div class="note-panel" id="notePanel">
+      <textarea id="noteText" rows="3" placeholder="e.g. Not home, try again at 3pm…"></textarea>
+      <button class="note-save-btn" onclick="saveNote()">Save Note</button>
+    </div>
+
+    <a class="maps-btn" id="mapsBtn" href="#" target="_blank">🗺️ Open in Google Maps ↗</a>
+    <button class="stop-btn" onclick="stopTracking()">⏹ Stop & Go Back</button>
+    <br/><br/>
+  </div>
+</div>
+
+<script>
+// ── DATA ─────────────────────────────────────────────────────────
+const PEOPLE = [{"name": "Hamis Charles Mandende", "lat": -10.0745149, "lng": 38.9633663, "type": "Household", "cluster": "★ Group 1 — START HERE", "dist": 0.0, "group": 1, "isCenter": true, "section": "Calvin Gabriel"}, {"name": "Ally Amuri Nachuchwe", "lat": -10.0748731, "lng": 38.9631514, "type": "Household", "cluster": "Group 1 • 46.3m", "dist": 46.3, "group": 1, "isCenter": false, "section": "Calvin Gabriel"}, {"name": "Hadija Juma Mandonda", "lat": -10.0742774, "lng": 38.9637244, "type": "Household", "cluster": "Group 1 • 47.3m", "dist": 47.3, "group": 1, "isCenter": false, "section": "Calvin Gabriel"}, {"name": "Yasin Jafar Yasin", "lat": -10.075003, "lng": 38.9630478, "type": "Household", "cluster": "Group 1 • 64.5m", "dist": 64.5, "group": 1, "isCenter": false, "section": "Calvin Gabriel"}, {"name": "Husna Manduta", "lat": -10.0752418, "lng": 38.9629402, "type": "Household", "cluster": "Group 1 • 93.3m", "dist": 93.3, "group": 1, "isCenter": false, "section": "Calvin Gabriel"}, {"name": "Amir Mndende", "lat": -10.0756576, "lng": 38.9635874, "type": "Household", "cluster": "★ Group 2 — START HERE", "dist": 0.0, "group": 2, "isCenter": true, "section": "Calvin Gabriel"}, {"name": "Somoe Hamis Motto", "lat": -10.0757083, "lng": 38.9636183, "type": "Household", "cluster": "Group 2 • 6.6m", "dist": 6.6, "group": 2, "isCenter": false, "section": "Calvin Gabriel"}, {"name": "Khatib Hasin Malilo", "lat": -10.0771186, "lng": 38.9620763, "type": "Household", "cluster": "★ Group 3 — START HERE", "dist": 0.0, "group": 3, "isCenter": true, "section": "Calvin Gabriel"}, {"name": "Leilat Hamis Bani", "lat": -10.0771419, "lng": 38.9615522, "type": "Household", "cluster": "Group 3 • 57.4m", "dist": 57.4, "group": 3, "isCenter": false, "section": "Calvin Gabriel"}, {"name": "Sumin Mohamed", "lat": -10.0768357, "lng": 38.9615065, "type": "Household", "cluster": "Group 3 • 69.9m", "dist": 69.9, "group": 3, "isCenter": false, "section": "Calvin Gabriel"}, {"name": "Seleman Husein mwenda", "lat": -10.0737958, "lng": 38.9628044, "type": "Household", "cluster": "★ Group 4 — START HERE", "dist": 0.0, "group": 4, "isCenter": true, "section": "Calvin Gabriel"}, {"name": "Zainabu Ally", "lat": -10.0736621, "lng": 38.9628443, "type": "Household", "cluster": "Group 4 • 15.5m", "dist": 15.5, "group": 4, "isCenter": false, "section": "Calvin Gabriel"}, {"name": "Mohamed Ismail Matingo", "lat": -10.0735079, "lng": 38.962999, "type": "Household", "cluster": "Group 4 • 38.5m", "dist": 38.5, "group": 4, "isCenter": false, "section": "Calvin Gabriel"}, {"name": "Said Bakari Seleman", "lat": -10.0732471, "lng": 38.9631763, "type": "Household", "cluster": "Group 4 • 73.4m", "dist": 73.4, "group": 4, "isCenter": false, "section": "Calvin Gabriel"}, {"name": "Hawa Issa Nyamilil", "lat": -10.0731689, "lng": 38.9624233, "type": "Household", "cluster": "Group 4 • 81.2m", "dist": 81.2, "group": 4, "isCenter": false, "section": "Calvin Gabriel"}, {"name": "Fatuma Hamis Katupe", "lat": -10.0731384, "lng": 38.9631627, "type": "Household", "cluster": "Group 4 • 83.0m", "dist": 83.0, "group": 4, "isCenter": false, "section": "Calvin Gabriel"}, {"name": "Msafiri Hamis Chilopa", "lat": -10.0728994, "lng": 38.9630667, "type": "Household", "cluster": "★ Group 5 — START HERE", "dist": 0.0, "group": 5, "isCenter": true, "section": "Calvin Gabriel"}, {"name": "Jalina Bakari", "lat": -10.0728857, "lng": 38.9630888, "type": "Household", "cluster": "Group 5 • 2.9m", "dist": 2.9, "group": 5, "isCenter": false, "section": "Calvin Gabriel"}, {"name": "Zaudia Rashid", "lat": -10.0728601, "lng": 38.9628752, "type": "Household", "cluster": "Group 5 • 21.4m", "dist": 21.4, "group": 5, "isCenter": false, "section": "Calvin Gabriel"}, {"name": "Salum Mohamed Mtele", "lat": -10.073098, "lng": 38.9621741, "type": "Household", "cluster": "★ Group 6 — START HERE", "dist": 0.0, "group": 6, "isCenter": true, "section": "Calvin Gabriel"}, {"name": "Khasimu Said Chopori", "lat": -10.0720115, "lng": 38.9721008, "type": "Household", "cluster": "★ Group 1 — START HERE", "dist": 0.0, "group": 1, "isCenter": true, "section": "Grace Mrope"}, {"name": "Said Issa Kubengwa", "lat": -10.0718633, "lng": 38.9725561, "type": "Household", "cluster": "Group 1 • 52.5m", "dist": 52.5, "group": 1, "isCenter": false, "section": "Grace Mrope"}, {"name": "Rashid Salum Ndoro", "lat": -10.0723286, "lng": 38.9724747, "type": "Household", "cluster": "Group 1 • 54.0m", "dist": 54.0, "group": 1, "isCenter": false, "section": "Grace Mrope"}, {"name": "Agia abdallah Omari", "lat": -10.071795, "lng": 38.9726217, "type": "Household", "cluster": "Group 1 • 61.9m", "dist": 61.9, "group": 1, "isCenter": false, "section": "Grace Mrope"}, {"name": "Mwanaapa Rashid Chindatala", "lat": -10.071464, "lng": 38.9722851, "type": "Household", "cluster": "Group 1 • 64.1m", "dist": 64.1, "group": 1, "isCenter": false, "section": "Grace Mrope"}, {"name": "Mwajuma Said Mpunde", "lat": -10.0714614, "lng": 38.9722875, "type": "Household", "cluster": "Group 1 • 64.5m", "dist": 64.5, "group": 1, "isCenter": false, "section": "Grace Mrope"}, {"name": "Said Amuri Mandende", "lat": -10.072343, "lng": 38.9727016, "type": "Household", "cluster": "Group 1 • 75.4m", "dist": 75.4, "group": 1, "isCenter": false, "section": "Grace Mrope"}, {"name": "Zainabu Salumu Ndoro", "lat": -10.0723881, "lng": 38.9728519, "type": "Household", "cluster": "Group 1 • 92.3m", "dist": 92.3, "group": 1, "isCenter": false, "section": "Grace Mrope"}, {"name": "Twaha Ramadhani Litimbwi", "lat": -10.0708836, "lng": 38.9720551, "type": "Household", "cluster": "★ Group 2 — START HERE", "dist": 0.0, "group": 2, "isCenter": true, "section": "Grace Mrope"}, {"name": "Asha Sefu Litimbwi", "lat": -10.0707165, "lng": 38.971393, "type": "Household", "cluster": "Group 2 • 74.8m", "dist": 74.8, "group": 2, "isCenter": false, "section": "Grace Mrope"}, {"name": "Mustapha Ramadhani Litimbwi", "lat": -10.070212, "lng": 38.9713617, "type": "Household", "cluster": "★ Group 3 — START HERE", "dist": 0.0, "group": 3, "isCenter": true, "section": "Grace Mrope"}, {"name": "Ramadhani Sefu Litimbwi", "lat": -10.0701558, "lng": 38.9712724, "type": "Household", "cluster": "Group 3 • 11.6m", "dist": 11.6, "group": 3, "isCenter": false, "section": "Grace Mrope"}, {"name": "Amina Juma Litimbwi", "lat": -10.0708952, "lng": 38.9708465, "type": "Household", "cluster": "Group 3 • 94.6m", "dist": 94.6, "group": 3, "isCenter": false, "section": "Grace Mrope"}, {"name": "Mwanaapa Salum Mkamate", "lat": -10.0710308, "lng": 38.970923, "type": "Household", "cluster": "★ Group 4 — START HERE", "dist": 0.0, "group": 4, "isCenter": true, "section": "Grace Mrope"}, {"name": "Mohamed Bakari Mbila", "lat": -10.0715438, "lng": 38.9707641, "type": "Household", "cluster": "Group 4 • 59.6m", "dist": 59.6, "group": 4, "isCenter": false, "section": "Grace Mrope"}, {"name": "Msafiri Abdallah Chitanda", "lat": -10.0720178, "lng": 38.970443, "type": "Household", "cluster": "★ Group 5 — START HERE", "dist": 0.0, "group": 5, "isCenter": true, "section": "Grace Mrope"}, {"name": "Hadija Sefu Nassoro", "lat": -10.0721985, "lng": 38.970717, "type": "Household", "cluster": "Group 5 • 36.1m", "dist": 36.1, "group": 5, "isCenter": false, "section": "Grace Mrope"}, {"name": "Marki Sefu Litimbwi", "lat": -10.072372, "lng": 38.971128, "type": "Household", "cluster": "Group 5 • 84.7m", "dist": 84.7, "group": 5, "isCenter": false, "section": "Grace Mrope"}, {"name": "Ramadhani Athumani Minanga", "lat": -10.073901, "lng": 38.9767212, "type": "Household", "cluster": "★ Group 6 — START HERE", "dist": 0.0, "group": 6, "isCenter": true, "section": "Grace Mrope"}, {"name": "Esha  Bakari Mkwila", "lat": -10.0736995, "lng": 38.97703, "type": "Household", "cluster": "Group 6 • 40.6m", "dist": 40.6, "group": 6, "isCenter": false, "section": "Grace Mrope"}];
+
+// ── STORAGE (visited + notes persist across sessions) ─────────────
+const STORE_KEY='fieldtracker_v1';
+let visitedMap={}, notesMap={};
+try{
+  const saved=JSON.parse(localStorage.getItem(STORE_KEY)||'{}');
+  visitedMap=saved.visited||{};
+  notesMap=saved.notes||{};
+}catch(e){}
+function saveStore(){localStorage.setItem(STORE_KEY,JSON.stringify({visited:visitedMap,notes:notesMap}));}
+
+// ── PWA ──────────────────────────────────────────────────────────
+if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+function syncOnline(){document.getElementById('offlinePill').style.display=navigator.onLine?'none':'inline-block';}
+window.addEventListener('online',syncOnline);window.addEventListener('offline',syncOnline);syncOnline();
+
+let deferredPrompt=null;
+window.addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault();deferredPrompt=e;
+  document.getElementById('installBox').style.display='block';
+  document.getElementById('installBtn').style.display='block';
+  document.getElementById('installMsg').style.display='none';
+});
+window.addEventListener('appinstalled',()=>closeInstall());
+document.getElementById('installBtn').addEventListener('click',async()=>{
+  if(!deferredPrompt)return;deferredPrompt.prompt();await deferredPrompt.userChoice;closeInstall();deferredPrompt=null;
+});
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)&&!window.MSStream;
+const isSA=window.navigator.standalone||window.matchMedia('(display-mode:standalone)').matches;
+if(isIOS&&!isSA){document.getElementById('installBox').style.display='block';document.getElementById('installMsg').textContent='Tap Share (□↑) then "Add to Home Screen"';}
+function closeInstall(){document.getElementById('installBox').style.display='none';}
+
+// ── FILTER STATE ─────────────────────────────────────────────────
+let currentFilter='all', currentSearch='';
+
+function setFilter(f){
+  currentFilter=f;
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('f-'+f).classList.add('active');
+  renderList();
+}
+
+function getFilteredPeople(){
+  let items=PEOPLE;
+  if(currentFilter==='unvisited') items=items.filter(p=>!visitedMap[p.name]);
+  else if(currentFilter==='calvin') items=items.filter(p=>p.section==='Calvin Gabriel');
+  else if(currentFilter==='grace')  items=items.filter(p=>p.section==='Grace Mrope');
+  if(currentSearch) items=items.filter(p=>p.name.toLowerCase().includes(currentSearch));
+  return items;
+}
+
+// ── PROGRESS ─────────────────────────────────────────────────────
+function updateProgress(){
+  const total=PEOPLE.length;
+  const done=PEOPLE.filter(p=>visitedMap[p.name]).length;
+  const pct=total>0?done/total*100:0;
+  document.getElementById('progressFill').style.width=pct+'%';
+  document.getElementById('progressLabel').textContent=`${done} / ${total} visited`;
+}
+
+// ── RENDER LIST ───────────────────────────────────────────────────
+function renderList(){
+  const items=getFilteredPeople();
+  const list=document.getElementById('peopleList');
+  document.getElementById('countTxt').textContent=items.length===PEOPLE.length?`Showing all ${PEOPLE.length} people`:`${items.length} of ${PEOPLE.length} people`;
+  if(!items.length){list.innerHTML='<div class="no-results">No one found.</div>';return;}
+
+  let html='', lastSection='';
+  items.forEach(p=>{
+    const idx=PEOPLE.indexOf(p);
+    const vis=!!visitedMap[p.name];
+    const note=notesMap[p.name]||''
+
+    if(p.section && p.section!==lastSection){
+      const cls=p.section.toLowerCase().includes('calvin')?'calvin':'grace';
+      const secCount=items.filter(x=>x.section===p.section).length;
+      const secDone=items.filter(x=>x.section===p.section&&visitedMap[x.name]).length;
+      html+=`<div class="section-hdr ${cls}">👤 ${p.section} <span class="section-count">${secDone}/${secCount} done</span></div>`;
+      lastSection=p.section;
+    }
+
+    html+=`<div class="person-item${p.isCenter?' is-center':''} ${vis?'visited':''}" onclick="startTracking(${idx})">
+      ${vis?'<div class="visited-badge">✓ visited</div>':''} 
+      <div style="flex:1;min-width:0">
+        <div class="person-name">${p.name}</div>
+        <div class="person-meta">
+          <span class="cluster-badge">${p.cluster}</span>
+          <span class="type-badge">${p.type}</span>
+        </div>
+        ${note?`<div class="note-preview" style="display:block">📝 ${note.substring(0,40)}${note.length>40?'…':''}</div>`:''}
+      </div>
+      <button class="go-btn ${vis?'visited-go':''}" onclick="event.stopPropagation();startTracking(${idx})">▶ Go</button>
+    </div>`;
+  });
+  list.innerHTML=html;
+}
+
+renderList();
+updateProgress();
+
+function onSearch(){
+  currentSearch=document.getElementById('searchInput').value.toLowerCase().trim();
+  document.getElementById('clearBtn').style.display=currentSearch?'block':'none';
+  renderList();
+}
+function clearSearch(){
+  document.getElementById('searchInput').value='';
+  currentSearch='';
+  document.getElementById('clearBtn').style.display='none';
+  renderList();
+}
+
+// ── EXPORT CSV ────────────────────────────────────────────────────
+function exportCSV(){
+  const rows=['Name,Section,Group,Visited,Time,Note'];
+  PEOPLE.forEach(p=>{
+    const v=visitedMap[p.name];
+    const n=(notesMap[p.name]||'').replace(/,/g,';');
+    rows.push(`"${p.name}","${p.section||''}" ,"${p.cluster}","${v?'Yes':'No'}","${v||''}" ,"${n}"`);
+  });
+  const blob=new Blob([rows.join('\n')],{type:'text/csv'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='field_visits_'+new Date().toISOString().slice(0,10)+'.csv';
+  a.click();
+}
+
+// ── MATH ─────────────────────────────────────────────────────────
+function toRad(d){return d*Math.PI/180}
+function toDeg(r){return r*180/Math.PI}
+function calcDist(a,b,c,d){const R=6371000,dL=toRad(c-a),dN=toRad(d-b);const x=Math.sin(dL/2)**2+Math.cos(toRad(a))*Math.cos(toRad(c))*Math.sin(dN/2)**2;return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));}
+function calcBearing(a,b,c,d){const dN=toRad(d-b);const y=Math.sin(dN)*Math.cos(toRad(c));const x=Math.cos(toRad(a))*Math.sin(toRad(c))-Math.sin(toRad(a))*Math.cos(toRad(c))*Math.cos(dN);return(toDeg(Math.atan2(y,x))+360)%360;}
+function toCard(b){return['N','NE','E','SE','S','SW','W','NW'][Math.round(b/45)%8]}
+function fmtD(m){return m>=1000?{v:(m/1000).toFixed(2),u:'km'}:{v:Math.round(m)+'',u:'meters'}}
+
+// ── TURN LOGIC ────────────────────────────────────────────────────
+function getTurn(dest,face){
+  let d=dest-face; while(d>180)d-=360; while(d<-180)d+=360;
+  if(Math.abs(d)<=20)    return{t:'forward',a:'⬆️',i:'Go straight ahead',   s:'You are heading the right way'};
+  if(d>20&&d<=90)        return{t:'right',  a:'↪️',i:'Turn right',          s:`Turn ${Math.round(d)}° to the right`};
+  if(d<-20&&d>=-90)      return{t:'left',   a:'↩️',i:'Turn left',           s:`Turn ${Math.abs(Math.round(d))}° to the left`};
+  if(d>90&&d<=160)       return{t:'right',  a:'🔄',i:'Turn sharply right',  s:`Turn ${Math.round(d)}° to the right`};
+  if(d<-90&&d>=-160)     return{t:'left',   a:'🔄',i:'Turn sharply left',   s:`Turn ${Math.abs(Math.round(d))}° to the left`};
+  return                      {t:'back',   a:'🔃',i:'Turn around',         s:'Destination is behind you'};
+}
+
+// ── STATE ─────────────────────────────────────────────────────────
+let watchId=null,target=null,targetIdx=null,startDist=null,updates=0;
+let destAngle=0,youAngle=0,facingDeg=null,compassOn=false;
+let battSaver=false,battTimer=null;
+
+// ── BATTERY SAVER ─────────────────────────────────────────────────
+function toggleBatterySaver(){
+  battSaver=document.getElementById('battToggle').checked;
+  if(watchId!==null){
+    navigator.geolocation.clearWatch(watchId);
+    watchId=null;
+  }
+  if(battSaver){
+    // Poll every 5 seconds
+    const poll=()=>navigator.geolocation.getCurrentPosition(onGPS,onGPSErr,{enableHighAccuracy:true,timeout:10000});
+    poll();
+    battTimer=setInterval(poll,5000);
+  } else {
+    clearInterval(battTimer);
+    watchId=navigator.geolocation.watchPosition(onGPS,onGPSErr,{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+  }
+}
+
+// ── COMPASS ───────────────────────────────────────────────────────
+function requestCompass(){
+  if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+    DeviceOrientationEvent.requestPermission().then(s=>{if(s==='granted')listenCompass();document.getElementById('compassBtn').style.display='none';}).catch(()=>{});
+  } else {listenCompass();document.getElementById('compassBtn').style.display='none';}
+}
+function listenCompass(){
+  if(compassOn)return;compassOn=true;
+  const evt='ondeviceorientationabsolute' in window?'deviceorientationabsolute':'deviceorientation';
+  window.addEventListener(evt,e=>{
+    let h=null;
+    if(e.absolute&&e.alpha!==null)h=(360-e.alpha)%360;
+    else if(e.webkitCompassHeading!==undefined)h=e.webkitCompassHeading;
+    else if(e.alpha!==null)h=(360-e.alpha)%360;
+    if(h===null)return;
+    facingDeg=h;
+    let diff=h-youAngle;while(diff>180)diff-=360;while(diff<-180)diff+=360;
+    youAngle+=diff;
+    document.getElementById('youNeedle').style.transform=`rotate(${youAngle}deg)`;
+    document.getElementById('sFacing').textContent=toCard(Math.round(h));
+    if(target)updateTurnCard();
+  },true);
+}
+function updateTurnCard(){
+  if(facingDeg===null)return;
+  const turn=getTurn(destAngle,facingDeg);
+  const card=document.getElementById('turnCard');
+  card.className='turn-card '+turn.t;
+  document.getElementById('turnArrow').textContent=turn.a;
+  const instr=document.getElementById('turnInstr');
+  instr.className='turn-instruction '+turn.t;
+  instr.textContent=turn.i;
+  document.getElementById('turnSub').textContent=turn.s;
+}
+
+// ── TRACKING ─────────────────────────────────────────────────────
+function startTracking(idx){
+  target=PEOPLE[idx];targetIdx=idx;startDist=null;updates=0;destAngle=0;youAngle=0;
+  document.getElementById('mainScreen').style.display='none';
+  document.getElementById('trackScreen').style.display='flex';
+  document.getElementById('trackName').textContent=target.name;
+  document.getElementById('arrivedBox').style.display='none';
+  document.getElementById('gpsErr').style.display='none';
+  document.getElementById('accWarning').style.display='none';
+  document.getElementById('distNum').textContent='—';
+  document.getElementById('progBar').style.width='0%';
+  document.getElementById('sFacing').textContent='—';
+  document.getElementById('notePanel').style.display='none';
+
+  // Restore visited state on button
+  const vis=!!visitedMap[target.name];
+  const mb=document.getElementById('markBtn');
+  mb.textContent=vis?'✓ Visited':'✓ Mark Visited';
+  mb.className='action-btn mark-btn'+(vis?' marked':'');
+
+  // Restore note
+  document.getElementById('noteText').value=notesMap[target.name]||'';;
+
+  const card=document.getElementById('turnCard');
+  card.className='turn-card waiting';
+  document.getElementById('turnArrow').textContent='🧭';
+  document.getElementById('turnInstr').className='turn-instruction waiting';
+  document.getElementById('turnInstr').textContent='Getting GPS…';
+  document.getElementById('turnSub').textContent='waiting for location';
+  setTS('','GETTING GPS…');
+
+  if(battSaver){
+    const poll=()=>navigator.geolocation.getCurrentPosition(onGPS,onGPSErr,{enableHighAccuracy:true,timeout:10000});
+    poll();battTimer=setInterval(poll,5000);
+  } else {
+    watchId=navigator.geolocation.watchPosition(onGPS,onGPSErr,{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+  }
+
+  if(!compassOn){
+    if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+      document.getElementById('compassBtn').style.display='block';
+    } else listenCompass();
+  }
+}
+
+function onGPS(pos){
+  const lat=pos.coords.latitude,lng=pos.coords.longitude,acc=pos.coords.accuracy;
+  const dist=calcDist(lat,lng,target.lat,target.lng);
+  const bear=calcBearing(lat,lng,target.lat,target.lng);
+  if(startDist===null)startDist=dist;
+  updates++;
+  setTS('live','TRACKING');
+
+  // GPS accuracy warning (>30m)
+  const warn=document.getElementById('accWarning');
+  if(acc>30){
+    warn.style.display='block';
+    document.getElementById('accVal').textContent=Math.round(acc);
+  } else { warn.style.display='none'; }
+
+  // Smooth destination needle
+  let diff=bear-destAngle;while(diff>180)diff-=360;while(diff<-180)diff+=360;
+  destAngle+=diff;
+  document.getElementById('destNeedle').style.transform=`rotate(${destAngle}deg)`;
+  document.getElementById('needleDeg').textContent=Math.round(bear)+'°';
+
+  const fmt=fmtD(dist);
+  document.getElementById('distNum').textContent=fmt.v;
+  document.getElementById('distUnit').textContent=fmt.u;
+
+  const covered=Math.max(0,startDist-dist);
+  const pct=startDist>0?Math.min(100,covered/startDist*100):0;
+  document.getElementById('progBar').style.width=pct.toFixed(1)+'%';
+  const fs=fmtD(startDist);
+  document.getElementById('progStart').textContent=fs.v+' '+fs.u;
+  document.getElementById('progPct').textContent=Math.round(pct)+'% covered';
+
+  // Arrived threshold = 20m
+  const arrived=dist<20;
+  document.getElementById('arrivedBox').style.display=arrived?'block':'none';
+  document.getElementById('distNum').className='dist-num'+(arrived?' arrived':'');
+
+  if(arrived){
+    setTS('warn','ARRIVED');
+    document.getElementById('turnCard').className='turn-card arrived';
+    document.getElementById('turnArrow').textContent='✅';
+    document.getElementById('turnInstr').className='turn-instruction arrived';
+    document.getElementById('turnInstr').textContent='You have arrived!';
+    document.getElementById('turnSub').textContent='Within 20 meters';
+  } else if(facingDeg!==null){
+    updateTurnCard();
+  } else {
+    document.getElementById('turnCard').className='turn-card waiting';
+    document.getElementById('turnArrow').textContent='🧭';
+    document.getElementById('turnInstr').className='turn-instruction waiting';
+    document.getElementById('turnInstr').textContent='Head '+toCard(bear);
+    document.getElementById('turnSub').textContent='Enable compass above for turn directions';
+  }
+
+  document.getElementById('sBearing').textContent=Math.round(bear)+'° '+toCard(bear);
+  document.getElementById('sAcc').textContent=Math.round(acc)+' m';
+  document.getElementById('sUpdates').textContent=updates;
+  document.getElementById('mapsBtn').href=`https://www.google.com/maps/dir/${lat},${lng}/${target.lat},${target.lng}`;
+}
+
+function onGPSErr(e){
+  const msgs=['','Location denied — allow in settings.','Position unavailable.','GPS timed out — retrying…'];
+  const err=document.getElementById('gpsErr');
+  err.textContent=msgs[e.code]||'GPS error.';
+  err.style.display='block';
+  setTS('','GPS ERROR');
+}
+
+function stopTracking(){
+  if(watchId!==null){navigator.geolocation.clearWatch(watchId);watchId=null;}
+  clearInterval(battTimer);
+  target=null;startDist=null;
+  document.getElementById('trackScreen').style.display='none';
+  document.getElementById('mainScreen').style.display='flex';
+  renderList();
+  updateProgress();
+}
+
+// ── MARK VISITED ──────────────────────────────────────────────────
+function toggleVisited(){
+  if(!target)return;
+  const already=!!visitedMap[target.name];
+  if(already){
+    delete visitedMap[target.name];
+  } else {
+    visitedMap[target.name]=new Date().toISOString();
+  }
+  saveStore();
+  const mb=document.getElementById('markBtn');
+  const nowVis=!!visitedMap[target.name];
+  mb.textContent=nowVis?'✓ Visited':'✓ Mark Visited';
+  mb.className='action-btn mark-btn'+(nowVis?' marked':'');
+  updateProgress();
+}
+
+// ── NOTES ─────────────────────────────────────────────────────────
+function toggleNote(){
+  const panel=document.getElementById('notePanel');
+  panel.style.display=panel.style.display==='none'||!panel.style.display?'block':'none';
+}
+function saveNote(){
+  if(!target)return;
+  const txt=document.getElementById('noteText').value.trim();
+  if(txt) notesMap[target.name]=txt;
+  else delete notesMap[target.name];
+  saveStore();
+  document.getElementById('notePanel').style.display='none';
+}
+
+function setTS(t,tx){const d=document.getElementById('tDot');d.className='dot'+(t?' '+t:'');document.getElementById('tStatus').textContent=tx;}
+</script>
+</body>
+</html>
